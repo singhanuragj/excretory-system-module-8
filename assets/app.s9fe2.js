@@ -31,7 +31,8 @@ const MOBILE=TOUCH||Math.min(innerWidth,innerHeight)<768;
 /* Samsung Tab S9 FE / FE+ tablets have a high-DPI display paired with a mid-range GPU.
    A lighter renderer profile avoids Android resetting the WebGL context under load. */
 let DEVICE_MODEL=navigator.userAgent||'';try{if(navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){const d=await navigator.userAgentData.getHighEntropyValues(['model']);DEVICE_MODEL+=' '+(d.model||'');}}catch(e){}
-const PERF_TAB=/SM-X(?:51[016]|61[016])/i.test(DEVICE_MODEL)||new URLSearchParams(location.search).get('perf')==='1';
+let SAFE_GPU=false;try{SAFE_GPU=localStorage.getItem('exc-safe-gpu')==='1';}catch(e){}
+const PERF_TAB=SAFE_GPU||/SM-X(?:51[016]|61[016])/i.test(DEVICE_MODEL)||new URLSearchParams(location.search).get('perf')==='1';
 let renderer;try{renderer=new T.WebGLRenderer({antialias:!MOBILE,alpha:true,powerPreference:'high-performance',precision:PERF_TAB?'mediump':'highp'});}catch(e){stage.insertAdjacentHTML('beforeend','<div id="err">WebGL is not available in this browser.</div>');return;};
 /* ULTRA HD (Sudhir, 2026-11-05: no blur): the picture is never drawn below the screen's own resolution. Above it the engine
    supersamples up to 3x while frames stay fast, and steps back toward (never below) screen resolution when they get slow.
@@ -56,7 +57,7 @@ renderer.toneMapping=T.ACESFilmicToneMapping;;renderer.toneMappingExposure=1.15;
 renderer.setClearColor(0x000000,0);;
 renderer.localClippingEnabled=true;;
 stage.insertBefore(renderer.domElement,stage.firstChild);;
-renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();window.__ctxLost=(window.__ctxLost||0)+1;if(!document.getElementById('err'))stage.insertAdjacentHTML('beforeend','<div id="err">The graphics chip was reset by the device. <button type="button" onclick="location.reload()">Reload</button></div>');},false);renderer.domElement.addEventListener('webglcontextrestored',()=>{const e=document.getElementById('err');if(e&&/graphics chip/.test(e.textContent))e.remove();},false);;
+renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();window.__ctxLost=(window.__ctxLost||0)+1;try{localStorage.setItem('exc-safe-gpu','1');}catch(x){}if(!document.getElementById('err'))stage.insertAdjacentHTML('beforeend','<div id="err">The graphics chip was reset by the device. Safe mode will be used after reload. <button type="button" onclick="location.reload()">Reload</button></div>');},false);renderer.domElement.addEventListener('webglcontextrestored',()=>{const e=document.getElementById('err');if(e&&/graphics chip/.test(e.textContent))e.remove();},false);;
 const camera=new T.PerspectiveCamera(30,1.8,0.01,80);;
 const camera2=new T.PerspectiveCamera(30,1.8,0.01,80),camU=new T.PerspectiveCamera(30,1.8,0.5,3000);;
 /* cross-fade between two zoom levels: each world is drawn to its own target, then mixed (keeps zoom continuous, no cut) */
