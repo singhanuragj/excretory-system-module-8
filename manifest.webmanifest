@@ -1,0 +1,16 @@
+{
+  "name": "Excretory System — Module 8",
+  "short_name": "Excretory M8",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#081017",
+  "theme_color": "#081017",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
