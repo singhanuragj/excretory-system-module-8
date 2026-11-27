@@ -1,4 +1,4 @@
-(async()=>{
+(async()=>{ /* Samsung FE performance build */
 'use strict';
 const __BOOT=document.querySelector('#boot');let __yT=performance.now();const __bootP=f=>{const b=__BOOT.querySelector('b');if(b)b.style.width=(f*100).toFixed(1)+'%';};const __bootDone=()=>{__BOOT.classList.add('done');setTimeout(()=>__BOOT.remove(),700);};function __Y(i,n){const t=performance.now();if(t-__yT<40)return null;__yT=t;__bootP(0.82*i/n);return new Promise(r=>setTimeout(r,0));}
 
@@ -28,14 +28,18 @@ const lathe=(pts,seg)=>new T.LatheGeometry(pts.map(p=>new T.Vector2(p[0],p[1])),
 const DPR=window.devicePixelRatio||1;
 const TOUCH=(navigator.maxTouchPoints||0)>0&&!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 const MOBILE=TOUCH||Math.min(innerWidth,innerHeight)<768;
-let renderer;try{renderer=new T.WebGLRenderer({antialias:!MOBILE,alpha:true,powerPreference:'high-performance'});}catch(e){stage.insertAdjacentHTML('beforeend','<div id="err">WebGL is not available in this browser.</div>');return;};
+/* Samsung Tab S9 FE / FE+ tablets have a high-DPI display paired with a mid-range GPU.
+   A lighter renderer profile avoids Android resetting the WebGL context under load. */
+let DEVICE_MODEL=navigator.userAgent||'';try{if(navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){const d=await navigator.userAgentData.getHighEntropyValues(['model']);DEVICE_MODEL+=' '+(d.model||'');}}catch(e){}
+const PERF_TAB=/SM-X(?:51[016]|61[016])/i.test(DEVICE_MODEL)||new URLSearchParams(location.search).get('perf')==='1';
+let renderer;try{renderer=new T.WebGLRenderer({antialias:!MOBILE,alpha:true,powerPreference:'high-performance',precision:PERF_TAB?'mediump':'highp'});}catch(e){stage.insertAdjacentHTML('beforeend','<div id="err">WebGL is not available in this browser.</div>');return;};
 /* ULTRA HD (Sudhir, 2026-11-05: no blur): the picture is never drawn below the screen's own resolution. Above it the engine
    supersamples up to 3x while frames stay fast, and steps back toward (never below) screen resolution when they get slow.
    HD button locks the sharpest level. */
-const QS={hd:false,min:MOBILE?1:Math.min(DPR,1.5),budget:MOBILE?4.5e6:12e6,acc:0,n:0,t:0,good:0,fail:99,failT:-1e9,chk:null,capped:false,capT:0};;
-try{QS.hd=localStorage.getItem('exc-hd')==='1';}catch(e){};
+const QS={hd:false,min:PERF_TAB?0.58:(MOBILE?0.8:Math.min(DPR,1.5)),budget:PERF_TAB?1.1e6:(MOBILE?3.2e6:12e6),acc:0,n:0,t:0,good:0,fail:99,failT:-1e9,chk:null,capped:false,capT:0};;
+try{QS.hd=!PERF_TAB&&localStorage.getItem('exc-hd')==='1';}catch(e){};
 /* TABLET (2026-11-05): on touch screens the picture is drawn at exactly the screen's own pixels (never below = no blur); supersampling above that only with HD on */
-function qMax(){return QS.hd?Math.min(DPR,MOBILE?2:2.5):(MOBILE?Math.min(DPR,1.5):Math.min(DPR,2));};
+function qMax(){return QS.hd&&!PERF_TAB?Math.min(DPR,MOBILE?1.25:2.5):(PERF_TAB?Math.min(DPR,0.7):(MOBILE?Math.min(DPR,1.15):Math.min(DPR,2)));};
 function qCap(v){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);return Math.max(QS.min,Math.round(Math.min(v,qMax(),Math.sqrt(QS.budget/(w*h)))*100)/100);};
 let PR=qCap(qMax());;renderer.setPixelRatio(PR);;
 function setPR(v){v=qCap(Math.max(QS.min,v));if(Math.abs(v-PR)<0.01)return;PR=v;renderer.setPixelRatio(v);W0=0;};
@@ -2538,15 +2542,17 @@ function updGauge(){if(gaugeEl.hidden)return;if(G3.mode==='temp'){const L=clamp(
 function render(){FRAMEN++;resize();camUpdate();
   if(trans&&trans.type==='dive'&&mixK<0.999){rtNeed();if(mixK<=0.001)drawW(trans.from,camera2);else mixRender(trans.from,camera2,CW,camera,mixK);}
   else{rtFree();drawW(CW,camera);}
-  placeLabels();updGauge();updScale();updTL();};
+  /* DOM labels are kept at half cadence on the tablet profile, leaving the main thread
+     available for the 3D renderer and touch input. */
+  if(!PERF_TAB||(FRAMEN&1)===0){placeLabels();updGauge();updScale();updTL();}};
 let last=performance.now();;
 let fAcc=0,fN=0;;
 let STOP=false;;
 /* TABLET (2026-11-05): when a touch screen cannot keep 60 pictures a second, show a steady 30 instead of an uneven 35-55
    (same pictures, smoother motion, cooler tablet). */
-const FP={on:TOUCH,skip:false,acc:0,n:0,t0:performance.now()};let hidden=document.hidden,lastPausedFrame=0;document.addEventListener('visibilitychange',()=>{hidden=document.hidden;last=performance.now();});
+const FP={on:TOUCH,target:PERF_TAB?24:30,draw:0,acc:0,n:0,t0:performance.now()};let hidden=document.hidden,lastPausedFrame=0;document.addEventListener('visibilitychange',()=>{hidden=document.hidden;last=performance.now();FP.draw=0;});
 function fpTick(ms,now){if(FP.on||!TOUCH||QS.hd||ms>250||now-FP.t0<3000)return;FP.acc+=ms;FP.n++;if(FP.n<90)return;const a=FP.acc/FP.n;FP.acc=0;FP.n=0;if(a>19.5)FP.on=true;};
-function frame(now){if(STOP)return;requestAnimationFrame(frame);if(hidden)return;if(paused&&!drag&&!trans&&now-lastPausedFrame<120)return;if(paused)lastPausedFrame=now;if(FP.on){FP.skip=!FP.skip;if(FP.skip)return;}
+function frame(now){if(STOP)return;requestAnimationFrame(frame);if(hidden)return;if(paused&&!drag&&!trans&&now-lastPausedFrame<120)return;if(paused)lastPausedFrame=now;if(FP.on){const iv=1000/FP.target;if(FP.draw&&now-FP.draw<iv-1)return;FP.draw=now-((now-FP.draw)%iv);}
   const ms=now-last,dt=Math.min(0.05,ms/1000);last=now;fpTick(ms,now);qTick(FP.on?ms/2:ms,now);if(!paused&&!drag)tick(dt*speed);render();};
 function setPause(p){paused=p;const b=$('#pause');b.innerHTML=p?'&#9654;':'&#10073;&#10073;';b.setAttribute('aria-label',p?'Play':'Pause');b.title=p?'Play (Space)':'Pause (Space)';};
 $('#prev').onclick=()=>go(S-1);;$('#next').onclick=()=>go(S+1);;$('#replay').onclick=()=>{go(S);setPause(false);};;$('#pause').onclick=()=>setPause(!paused);;
@@ -2557,7 +2563,7 @@ function toggleFS(){const d=document,el=d.documentElement;try{if(d.fullscreenEle
   else{const r=(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(r&&r.catch)r.catch(()=>{});}}catch(e){}};
 $('#fs').onclick=toggleFS;;
 const lbB=$('#lbl');;lbB.onclick=()=>{const on=stage.classList.toggle('nolab');lbB.setAttribute('aria-pressed',on?'false':'true');};;
-const hdB=$('#hd');;if(hdB){hdB.setAttribute('aria-pressed',QS.hd?'true':'false');hdB.onclick=()=>{QS.hd=!QS.hd;try{localStorage.setItem('exc-hd',QS.hd?'1':'0');}catch(e){}hdB.setAttribute('aria-pressed',QS.hd?'true':'false');QS.capped=false;QS.fail=99;QS.chk=null;setPR(QS.hd||TOUCH?qMax():PR);};};
+const hdB=$('#hd');;if(hdB){hdB.setAttribute('aria-pressed',QS.hd?'true':'false');if(PERF_TAB){hdB.disabled=true;hdB.title='HD is disabled on this tablet to prevent graphics resets';}else hdB.onclick=()=>{QS.hd=!QS.hd;try{localStorage.setItem('exc-hd',QS.hd?'1':'0');}catch(e){}hdB.setAttribute('aria-pressed',QS.hd?'true':'false');QS.capped=false;QS.fail=99;QS.chk=null;setPR(QS.hd||TOUCH?qMax():PR);};};
 const xrB=$('#xr');;xrB.onclick=()=>{setXray(!XRAY);xrB.setAttribute('aria-pressed',XRAY?'true':'false');};;
 const tFromX=e=>{const r=tl.getBoundingClientRect();return clamp((e.clientX-r.left)/r.width,0,1)*STEPS[S].dur;};;
 tl.addEventListener('pointerdown',e=>{drag=true;tl.setPointerCapture(e.pointerId);dragT=tFromX(e);});;
@@ -2595,7 +2601,9 @@ async function warmUp(names){const wrt=new T.WebGLRenderTarget(64,64,RTO),wc=new
   try{renderer.setRenderTarget(wrt);const ac=renderer.autoClear;renderer.autoClear=false;addM.uniforms.tA.value=wrt.texture;renderer.render(mulS,compC);addM.uniforms.tA.value=null;renderer.render(mixAddS,compC);renderer.autoClear=ac;}finally{renderer.setRenderTarget(null);}wrt.dispose();};
 const hm=/step(\d)/.exec(location.hash||'');
 go(hm?(+hm[1]-1):0,true);render();__bootP(1);__bootDone();last=performance.now();requestAnimationFrame(frame);window.__ready=true;
-const warmQueue=Object.keys(WORLDS),idle=window.requestIdleCallback||((fn)=>setTimeout(()=>fn({timeRemaining:()=>8}),120));
+/* Do not upload every lesson world into GPU memory on the Samsung FE profile. Worlds are
+   uploaded only when visited, preventing WebGL context loss on Android. */
+const warmQueue=PERF_TAB?[]:Object.keys(WORLDS),idle=window.requestIdleCallback||((fn)=>setTimeout(()=>fn({timeRemaining:()=>8}),120));
 const warmNext=()=>{const name=warmQueue.shift();if(!name)return;warmUp([name]).finally(()=>idle(warmNext,{timeout:1200}));};idle(warmNext,{timeout:1200});
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}),{once:true});;
 })().catch(e=>{console.error('start failed',e);const s=document.querySelector('#stage');if(s)s.insertAdjacentHTML('beforeend','<div id="err">Could not start: '+String(e&&e.message||e).replace(/</g,'&lt;')+'</div>');});

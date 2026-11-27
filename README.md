@@ -26,6 +26,8 @@ Then open the printed localhost URL. Do not open `index.html` directly with `fil
 - Mobile rendering is capped at 1.5 device pixels and multisample antialiasing is disabled on mobile.
 - Touch devices begin at a steady 30 fps; hidden tabs stop rendering and paused scenes are throttled.
 - The all-world blocking warm-up was replaced by one-world-at-a-time idle warm-up after the first usable frame.
+- Samsung Tab S9 FE/FE+ devices use a dedicated 24 fps, low-memory profile; background world uploads and HD mode are disabled to prevent WebGL graphics resets.
+- Add `?perf=1` to the URL to force the same low-memory profile on another Android device.
 - Fine-grained startup yields were reduced to coarse checkpoints.
 - A service worker precaches the complete lesson for fast repeat visits and offline use.
 
